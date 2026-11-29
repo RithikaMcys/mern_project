@@ -1,0 +1,65 @@
+.system-banner {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 25px;
+  background: #20251f;
+  color: #f5f0e6;
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  font-size: 12px;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.banner-left,
+.banner-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.banner-title {
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.banner-divider {
+  color: #777;
+}
+
+.banner-environment {
+  color: #e5a45b;
+  letter-spacing: 1px;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  background: #79c98a;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #79c98a;
+}
+
+.system-status {
+  color: #79c98a;
+  font-weight: 600;
+}
+
+.banner-time {
+  color: #c2c2b9;
+}
+
+@media (max-width: 600px) {
+  .system-banner {
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .banner-right {
+    flex-wrap: wrap;
+  }
+}
