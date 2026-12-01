@@ -1,83 +1,119 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, User, Mail, Lock, ArrowRight } from "lucide-react";
+import API from "../services/api";
 import "./Auth.css";
 
-export default function Register() {
-  const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+function Register() {
+    const navigate = useNavigate();
 
-  const handleRegister = (e) => {
-    e.preventDefault();
+    const [formData, setFormData] = useState({
+        name: "",
+        email: "",
+        password: ""
+    });
 
-    const user = { name, email };
-    localStorage.setItem("pulseworksUser", JSON.stringify(user));
-    navigate("/dashboard");
-  };
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-  return (
-    <div className="auth-page">
-      <div className="auth-brand">
-        <Activity size={30} />
-        <span>PULSEWORKS AI</span>
-      </div>
+    const handleChange = (e) => {
+        setFormData({
+            ...formData,
+            [e.target.name]: e.target.value
+        });
+    };
 
-      <div className="auth-card">
-        <div className="auth-icon"><User size={25} /></div>
-        <h1>Create your account</h1>
-        <p>Build a smarter and more secure workspace.</p>
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError("");
 
-        <form onSubmit={handleRegister}>
-          <label>Full name</label>
-          <div className="auth-input">
-            <User size={18} />
-            <input
-              type="text"
-              placeholder="Your name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
+        if (formData.password.length < 8) {
+            setError("Password must contain at least 8 characters.");
+            return;
+        }
 
-          <label>Email address</label>
-          <div className="auth-input">
-            <Mail size={18} />
-            <input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        try {
+            setLoading(true);
 
-          <label>Password</label>
-          <div className="auth-input">
-            <Lock size={18} />
-            <input
-              type="password"
-              placeholder="Create a password"
-              minLength="6"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+            const response = await API.post(
+                "/auth/register",
+                formData
+            );
 
-          <button className="auth-submit" type="submit">
-            Create Workspace <ArrowRight size={18} />
-          </button>
-        </form>
+            if (response.data.success) {
+                alert("Registration successful! Please login.");
+                navigate("/login");
+            }
 
-        <div className="auth-switch">
-          Already registered? <Link to="/login">Login</Link>
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Registration failed. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="auth-container">
+            <div className="auth-card">
+
+                <h1>PulseWorks AI</h1>
+                <p className="auth-subtitle">
+                    Create your workspace account
+                </p>
+
+                <form onSubmit={handleSubmit}>
+
+                    <label>Full Name</label>
+                    <input
+                        type="text"
+                        name="name"
+                        placeholder="Enter your name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <label>Email Address</label>
+                    <input
+                        type="email"
+                        name="email"
+                        placeholder="Enter your email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <label>Password</label>
+                    <input
+                        type="password"
+                        name="password"
+                        placeholder="Minimum 8 characters"
+                        value={formData.password}
+                        onChange={handleChange}
+                        minLength={8}
+                        required
+                    />
+
+                    {error && (
+                        <p className="auth-error">{error}</p>
+                    )}
+
+                    <button type="submit" disabled={loading}>
+                        {loading ? "Creating Account..." : "Create Account"}
+                    </button>
+
+                </form>
+
+                <p className="auth-footer">
+                    Already have an account?{" "}
+                    <Link to="/login">Login</Link>
+                </p>
+
+            </div>
         </div>
-
-        <Link to="/" className="auth-home">← Back to Home</Link>
-      </div>
-    </div>
-  );
+    );
 }
+
+export default Register;
