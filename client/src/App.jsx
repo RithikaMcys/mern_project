@@ -1,4 +1,5 @@
-import React from "react";
+
+import React, { lazy, Suspense } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -6,16 +7,21 @@ import {
   Navigate
 } from "react-router-dom";
 
-// Import existing pages
+// Import pages
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import Dashboard from "./pages/Dashboard";
+import Projects from "./pages/Projects";
+import TeamMembers from "./pages/TeamMembers";
+import AiAssistant from "./pages/AiAssistant";
+import { getAccessToken, getAuthUser } from "./services/authStorage";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 
 // Protected Route
 function ProtectedRoute({ children }) {
-  const user = localStorage.getItem("pulseworksUser");
-  const token = localStorage.getItem("pulseworks_token");
+  const user = getAuthUser();
+  const token = getAccessToken();
 
   if (!user || !token) {
     return <Navigate to="/login" replace />;
@@ -26,8 +32,8 @@ function ProtectedRoute({ children }) {
 
 // Public Route
 function PublicRoute({ children }) {
-  const user = localStorage.getItem("pulseworksUser");
-  const token = localStorage.getItem("pulseworks_token");
+  const user = getAuthUser();
+  const token = getAccessToken();
 
   if (user && token) {
     return <Navigate to="/dashboard" replace />;
@@ -37,7 +43,7 @@ function PublicRoute({ children }) {
 }
 
 // Main App
-function App() {
+export default function App() {
   return (
     <BrowserRouter>
       <Routes>
@@ -68,12 +74,43 @@ function App() {
           }
         />
 
-        {/* Protected Dashboard */}
+        {/* Dashboard */}
         <Route
           path="/dashboard"
           element={
+            <Suspense fallback={<p role="status">Loading dashboard...</p>}>
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            </Suspense>
+          }
+        />
+
+        {/* Projects */}
+        <Route
+          path="/projects"
+          element={
             <ProtectedRoute>
-              <Dashboard />
+              <Projects />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Team Members */}
+        <Route
+          path="/team"
+          element={
+            <ProtectedRoute>
+              <TeamMembers />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/assistant"
+          element={
+            <ProtectedRoute>
+              <AiAssistant />
             </ProtectedRoute>
           }
         />
@@ -88,5 +125,3 @@ function App() {
     </BrowserRouter>
   );
 }
-
-export default App;

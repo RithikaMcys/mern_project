@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
+import { logError, default as logger } from "./logger.js";
 
 dotenv.config();
 
@@ -15,19 +16,13 @@ const connectDB = async () => {
             process.env.MONGO_URI
         );
 
-        console.log("--------------------------------");
-        console.log("PULSEWORKS AI DATABASE");
-        console.log("--------------------------------");
-        console.log("MongoDB Connected Successfully!");
-        console.log(`Database Host: ${connection.connection.host}`);
-        console.log(`Database Name: ${connection.connection.name}`);
-        console.log("--------------------------------");
+        logger.info("MongoDB connected successfully", {
+            host: connection.connection.host,
+            database: connection.connection.name
+        });
 
     } catch (error) {
-        console.error("--------------------------------");
-        console.error("MongoDB Connection Failed!");
-        console.error("Error:", error.message);
-        console.error("--------------------------------");
+        logError("MongoDB connection failed", error);
 
         throw error;
     }

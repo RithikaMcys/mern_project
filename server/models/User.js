@@ -1,5 +1,30 @@
+
 import mongoose from "mongoose";
 
+// REFRESH TOKEN SESSION SCHEMA
+const refreshTokenSchema = new mongoose.Schema(
+    {
+        tokenHash: {
+            type: String,
+            required: true
+        },
+
+        expiresAt: {
+            type: Date,
+            required: true
+        },
+
+        createdAt: {
+            type: Date,
+            default: Date.now
+        }
+    },
+    {
+        _id: true
+    }
+);
+
+// USER SCHEMA
 const userSchema = new mongoose.Schema(
     {
         name: {
@@ -31,6 +56,12 @@ const userSchema = new mongoose.Schema(
         isActive: {
             type: Boolean,
             default: true
+        },
+
+        // REFRESH TOKEN SESSIONS
+        refreshTokens: {
+            type: [refreshTokenSchema],
+            default: []
         }
     },
     {
@@ -38,6 +69,7 @@ const userSchema = new mongoose.Schema(
     }
 );
 
+// CREATE MODEL
 const User = mongoose.model("User", userSchema);
 
 export default User;

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Activity, Lock, Mail, ArrowRight } from "lucide-react";
 import API from "../services/api";
+import { setAuthSession } from "../services/authStorage";
 import "./Auth.css";
 
 export default function Login() {
@@ -35,8 +36,7 @@ export default function Login() {
         throw new Error("Invalid server response.");
       }
 
-      localStorage.setItem("pulseworks_token", token);
-      localStorage.setItem("pulseworksUser", JSON.stringify(user));
+      setAuthSession(token, user);
 
       navigate("/dashboard", { replace: true });
 
