@@ -1,7 +1,7 @@
 
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { logError } from "../config/logger.js";
+import { logAuthError } from "../config/logger.js";
 
 const authMiddleware = async (req, res, next) => {
     try {
@@ -63,7 +63,7 @@ const authMiddleware = async (req, res, next) => {
             error.name !== "TokenExpiredError" &&
             error.name !== "NotBeforeError"
         ) {
-            logError("Authentication middleware error", error);
+            logAuthError("Authentication middleware error", error);
             return res.status(500).json({
                 success: false,
                 message: "Authentication could not be verified."

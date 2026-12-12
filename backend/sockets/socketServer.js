@@ -3,7 +3,7 @@ import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 
 import User from "../models/User.js";
-import { logError } from "../config/logger.js";
+import { logAuthError } from "../config/logger.js";
 
 const parseCookies = cookieParser();
 
@@ -72,7 +72,7 @@ export function attachSocketServer(
         if (error.name !== "JsonWebTokenError" &&
             error.name !== "TokenExpiredError" &&
             error.name !== "NotBeforeError") {
-          logError("Socket authentication error", error);
+          logAuthError("Socket authentication error", error);
         }
 
         return next(new Error("Authentication failed."));

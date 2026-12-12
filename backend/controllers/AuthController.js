@@ -5,7 +5,13 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { disconnectUserSockets } from "../sockets/socketServer.js";
 import { recordActivity } from "../services/activityService.js";
-import { logError } from "../config/logger.js";
+
+import {
+    logAuth,
+    logAuthError,
+    logError,
+    logSecurity
+} from "../config/logger.js";
 
 // TOKEN SETTINGS
 const ACCESS_TOKEN_EXPIRY = "15m";
@@ -13,6 +19,13 @@ const REFRESH_TOKEN_DAYS = 7;
 
 const REFRESH_TOKEN_MAX_AGE =
     REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
+
+// Request details for audit logs.
+// Never include passwords or authentication tokens.
+const getRequestDetails = (req) => ({
+    ip: req.ip,
+    userAgent: req.get("user-agent")
+});
 
 // COOKIE SETTINGS
 const getCookieOptions = () => {
@@ -102,13 +115,16 @@ const removeExpiredTokens = (user) => {
     );
 };
 
-
 // REGISTER
 export const registerUser = async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
         if (!name || !email || !password) {
+            logAuth("Registration failed: required fields missing", {
+                ...getRequestDetails(req)
+            });
+
             return res.status(400).json({
                 success: false,
                 message: "All fields are required"
@@ -116,6 +132,10 @@ export const registerUser = async (req, res) => {
         }
 
         if (!validatePassword(password)) {
+            logAuth("Registration failed: password did not meet requirements", {
+                ...getRequestDetails(req)
+            });
+
             return res.status(400).json({
                 success: false,
                 message:
@@ -130,6 +150,11 @@ export const registerUser = async (req, res) => {
         });
 
         if (existingUser) {
+            logAuth("Registration failed: email already exists", {
+                email: normalizedEmail,
+                ...getRequestDetails(req)
+            });
+
             return res.status(409).json({
                 success: false,
                 message: "Email already exists"
@@ -146,7 +171,14 @@ export const registerUser = async (req, res) => {
             role: "member"
         });
 
+        logAuth("User registration successful", {
+            userId: String(user._id),
+            email: user.email,
+            ...getRequestDetails(req)
+        });
+
         let activityWarning;
+
         try {
             const admins = await User.find({
                 role: "admin",
@@ -164,6 +196,7 @@ export const registerUser = async (req, res) => {
             });
         } catch (error) {
             logError("Record user registration activity error", error);
+
             activityWarning =
                 "Registration succeeded, but the admin activity notification could not be saved.";
         }
@@ -181,9 +214,13 @@ export const registerUser = async (req, res) => {
         });
 
     } catch (error) {
-        logError("Register Error", error);
+        logAuthError("Register Error", error);
 
         if (error.code === 11000) {
+            logAuth("Registration failed: duplicate email", {
+                ...getRequestDetails(req)
+            });
+
             return res.status(409).json({
                 success: false,
                 message: "Email already exists"
@@ -197,13 +234,16 @@ export const registerUser = async (req, res) => {
     }
 };
 
-
 // LOGIN
 export const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
 
         if (!email || !password) {
+            logAuth("Login failed: email or password missing", {
+                ...getRequestDetails(req)
+            });
+
             return res.status(400).json({
                 success: false,
                 message: "Email and password are required"
@@ -217,6 +257,11 @@ export const loginUser = async (req, res) => {
         });
 
         if (!user) {
+            logAuth("Login failed: user not found", {
+                email: normalizedEmail,
+                ...getRequestDetails(req)
+            });
+
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
@@ -224,6 +269,17 @@ export const loginUser = async (req, res) => {
         }
 
         if (!user.isActive) {
+            logAuth("Login blocked: inactive account", {
+                userId: String(user._id),
+                email: user.email,
+                ...getRequestDetails(req)
+            });
+
+            logSecurity("Inactive account login attempt", {
+                userId: String(user._id),
+                ...getRequestDetails(req)
+            });
+
             return res.status(403).json({
                 success: false,
                 message: "Account is inactive"
@@ -236,6 +292,17 @@ export const loginUser = async (req, res) => {
         );
 
         if (!isMatch) {
+            logAuth("Login failed: incorrect password", {
+                userId: String(user._id),
+                email: user.email,
+                ...getRequestDetails(req)
+            });
+
+            logSecurity("Failed password authentication attempt", {
+                userId: String(user._id),
+                ...getRequestDetails(req)
+            });
+
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
@@ -278,6 +345,12 @@ export const loginUser = async (req, res) => {
         setRefreshCookie(res, refreshToken);
         setAccessCookie(res, accessToken);
 
+        logAuth("Login successful", {
+            userId: String(user._id),
+            email: user.email,
+            ...getRequestDetails(req)
+        });
+
         return res.status(200).json({
             success: true,
             message: "Login successful",
@@ -291,7 +364,7 @@ export const loginUser = async (req, res) => {
         });
 
     } catch (error) {
-        logError("Login Error", error);
+        logAuthError("Login Error", error);
 
         return res.status(500).json({
             success: false,
@@ -300,13 +373,16 @@ export const loginUser = async (req, res) => {
     }
 };
 
-
 // REFRESH ACCESS TOKEN
 export const refreshAccessToken = async (req, res) => {
     try {
         const refreshToken = req.cookies?.pulseworks_refresh;
 
         if (!refreshToken) {
+            logAuth("Token refresh failed: refresh cookie missing", {
+                ...getRequestDetails(req)
+            });
+
             clearRefreshCookie(res);
             clearAccessCookie(res);
 
@@ -323,6 +399,14 @@ export const refreshAccessToken = async (req, res) => {
         });
 
         if (!user || !user.isActive) {
+            logAuth("Token refresh failed: invalid or inactive session", {
+                ...getRequestDetails(req)
+            });
+
+            logSecurity("Invalid refresh token attempt", {
+                ...getRequestDetails(req)
+            });
+
             clearRefreshCookie(res);
             clearAccessCookie(res);
 
@@ -342,6 +426,11 @@ export const refreshAccessToken = async (req, res) => {
                 user.refreshTokens.pull(session._id);
                 await user.save();
             }
+
+            logAuth("Token refresh failed: session expired", {
+                userId: String(user._id),
+                ...getRequestDetails(req)
+            });
 
             clearRefreshCookie(res);
             clearAccessCookie(res);
@@ -377,6 +466,11 @@ export const refreshAccessToken = async (req, res) => {
         setRefreshCookie(res, newRefreshToken);
         setAccessCookie(res, accessToken);
 
+        logAuth("Access token refreshed successfully", {
+            userId: String(user._id),
+            ...getRequestDetails(req)
+        });
+
         return res.status(200).json({
             success: true,
             message: "Access token refreshed successfully",
@@ -384,7 +478,7 @@ export const refreshAccessToken = async (req, res) => {
         });
 
     } catch (error) {
-        logError("Refresh Token Error", error);
+        logAuthError("Refresh Token Error", error);
 
         clearRefreshCookie(res);
         clearAccessCookie(res);
@@ -396,7 +490,6 @@ export const refreshAccessToken = async (req, res) => {
     }
 };
 
-
 // LOGOUT
 export const logoutUser = async (req, res) => {
     try {
@@ -405,6 +498,7 @@ export const logoutUser = async (req, res) => {
 
         if (refreshToken) {
             const tokenHash = hashRefreshToken(refreshToken);
+
             const user = await User.findOne({
                 "refreshTokens.tokenHash": tokenHash
             }).select("_id");
@@ -432,6 +526,7 @@ export const logoutUser = async (req, res) => {
                     process.env.JWT_SECRET,
                     { algorithms: ["HS256"] }
                 );
+
                 userId = payload.id;
             } catch {
                 userId = null;
@@ -445,13 +540,18 @@ export const logoutUser = async (req, res) => {
         clearRefreshCookie(res);
         clearAccessCookie(res);
 
+        logAuth("User logged out", {
+            userId: userId ? String(userId) : undefined,
+            ...getRequestDetails(req)
+        });
+
         return res.status(200).json({
             success: true,
             message: "Logout successful"
         });
 
     } catch (error) {
-        logError("Logout Error", error);
+        logAuthError("Logout Error", error);
 
         clearRefreshCookie(res);
         clearAccessCookie(res);
@@ -463,13 +563,17 @@ export const logoutUser = async (req, res) => {
     }
 };
 
-
 // UPDATE PASSWORD
 export const updatePassword = async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
 
         if (!currentPassword || !newPassword) {
+            logAuth("Password update failed: required fields missing", {
+                userId: req.user?.id,
+                ...getRequestDetails(req)
+            });
+
             return res.status(400).json({
                 success: false,
                 message: "Current password and new password are required"
@@ -477,6 +581,11 @@ export const updatePassword = async (req, res) => {
         }
 
         if (!validatePassword(newPassword)) {
+            logAuth("Password update failed: new password did not meet requirements", {
+                userId: req.user?.id,
+                ...getRequestDetails(req)
+            });
+
             return res.status(400).json({
                 success: false,
                 message:
@@ -487,6 +596,11 @@ export const updatePassword = async (req, res) => {
         const user = await User.findById(req.user.id);
 
         if (!user) {
+            logAuth("Password update failed: user not found", {
+                userId: req.user?.id,
+                ...getRequestDetails(req)
+            });
+
             return res.status(404).json({
                 success: false,
                 message: "User not found"
@@ -499,6 +613,16 @@ export const updatePassword = async (req, res) => {
         );
 
         if (!isMatch) {
+            logAuth("Password update failed: incorrect current password", {
+                userId: String(user._id),
+                ...getRequestDetails(req)
+            });
+
+            logSecurity("Incorrect current password during password change", {
+                userId: String(user._id),
+                ...getRequestDetails(req)
+            });
+
             return res.status(401).json({
                 success: false,
                 message: "Current password is incorrect"
@@ -529,13 +653,18 @@ export const updatePassword = async (req, res) => {
         clearRefreshCookie(res);
         clearAccessCookie(res);
 
+        logAuth("Password updated successfully; all sessions revoked", {
+            userId: String(user._id),
+            ...getRequestDetails(req)
+        });
+
         return res.status(200).json({
             success: true,
             message: "Password updated successfully. Please login again."
         });
 
     } catch (error) {
-        logError("Update Password Error", error);
+        logAuthError("Update Password Error", error);
 
         return res.status(500).json({
             success: false,
