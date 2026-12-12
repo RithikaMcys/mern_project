@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -21,7 +22,15 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.19",
+    "@babel/preset-env": "^7.29.17",
+    "@babel/preset-react": "^7.29.17",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "babel-jest": "^30.5.2",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "vite": "^7.2.2"
   }
 }

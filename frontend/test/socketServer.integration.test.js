@@ -5,16 +5,16 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { io as createSocketClient } from "socket.io-client";
 
-import Activity from "../../server/models/Activity.js";
-import Notification from "../../server/models/Notification.js";
-import User from "../../server/models/User.js";
-import { recordActivity } from "../../server/services/activityService.js";
+import Activity from "../../backend/models/Activity.js";
+import Notification from "../../backend/models/Notification.js";
+import User from "../../backend/models/User.js";
+import { recordActivity } from "../../backend/services/activityService.js";
 import {
   attachSocketServer,
   broadcastActivity,
   broadcastNotification,
   disconnectUserSockets
-} from "../../server/sockets/socketServer.js";
+} from "../../backend/sockets/socketServer.js";
 
 function signAccessToken(id, role, secret) {
   const issuedAt = Math.floor(Date.now() / 1000);
